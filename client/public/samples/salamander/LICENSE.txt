@@ -1,0 +1,7 @@
+Salamander Grand Piano V3 by Alexander Holm
+https://archive.org/details/SalamanderGrandPianoV3
+Licensed under Creative Commons Attribution 3.0 (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+These are the MP3 renderings, one sample every minor third, distributed
+with Tone.js (https://tonejs.github.io/audio/salamander/).

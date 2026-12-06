@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+server/env
+**/__pycache__
+**/.pytest_cache
+data
+library
+analysis
+metadata.json
+.env
+.git

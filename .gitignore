@@ -1,0 +1,21 @@
+.env
+.env.local
+.DS_Store
+
+# Node / Vite
+node_modules/
+dist/
+
+# Python
+__pycache__/
+*.pyc
+server/env/
+.pytest_cache/
+
+# Runtime data
+library/
+analysis/
+data/
+
+# Composer, arranger, title and stars (runtime data)
+metadata.json

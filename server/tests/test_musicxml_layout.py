@@ -20,7 +20,7 @@ SCORE = """<?xml version="1.0" encoding="UTF-8"?>
     <scaling><millimeters>7</millimeters><tenths>40</tenths></scaling>
     <page-layout>
       <page-height>1200</page-height>
-      <page-width>900</page-width>
+      <page-width>1000</page-width>
       <page-margins type="both">
         <left-margin>50</left-margin><right-margin>50</right-margin>
         <top-margin>100</top-margin><bottom-margin>100</bottom-margin>
@@ -116,8 +116,8 @@ def note(page: dict, name: str, measure: str) -> dict:
 
 
 def test_sheet_size(page):
-    # Height excludes the page margins Audiveris adds; width is the widest
-    # system plus its margins (system 1: 100 + 700 + 100, system 2: 80 + 500 + 120).
+    # Both exclude the page margins Audiveris adds (width 1000 - 50 - 50),
+    # not the systems' own margin estimates.
     assert page["sheet"] == {"width_tenths": 900.0, "height_tenths": 1000.0}
 
 
@@ -216,7 +216,7 @@ SPLIT_PARTS = """<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="4.0">
   <defaults>
     <page-layout>
-      <page-height>1200</page-height><page-width>900</page-width>
+      <page-height>1200</page-height><page-width>1000</page-width>
       <page-margins type="both">
         <left-margin>50</left-margin><right-margin>50</right-margin>
         <top-margin>100</top-margin><bottom-margin>100</bottom-margin>
@@ -330,3 +330,23 @@ def test_split_parts_tie_across_parts_and_share_harmony(split_page):
     # The treble E4–G4 (part P2) and bass C3 (part P3) name one chord.
     chord = split_page["chords"][note(split_page, "E4", "1")["chord"]]
     assert chord["symbol"] == "C"
+
+
+def test_clef_change_at_end_of_measure_applies_from_the_next(tmp_path: Path):
+    # The piano's upper staff switches to bass clef after its G4.
+    score = SPLIT_PARTS.replace(
+        """<duration>4</duration><tie type="stop"/><voice>1</voice><type>half</type><staff>1</staff>
+      </note>
+""",
+        """<duration>4</duration><tie type="stop"/><voice>1</voice><type>half</type><staff>1</staff>
+      </note>
+      <attributes><clef number="1"><sign>F</sign><line>4</line></clef></attributes>
+""",
+    )
+    assert score != SPLIT_PARTS
+    path = tmp_path / "clef.xml"
+    path.write_text(score)
+    page = parse_page([path])
+    g4 = next(n for n in page["notes"] if n["name"] == "G4" and n["measure"] == "2")
+    # Treble top line (F5) at 440 in system 2; G4 is 6 steps lower.
+    assert g4["y"] == approx((440 + 30) / 1000)

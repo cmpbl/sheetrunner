@@ -91,6 +91,7 @@ class _PageState:
     systems: list[System] = field(default_factory=list)
     beat: float = 0.0
     tempo: Optional[float] = None
+    sheet_width: Optional[float] = None
     sheet_height: Optional[float] = None
 
 
@@ -170,15 +171,25 @@ def _parse_score(root: ET.Element, page: _PageState) -> None:
     page_layout = defaults.find("page-layout") if defaults is not None else None
     if page_layout is None:
         raise LayoutError("no defaults/page-layout")
+    page_width = _num(page_layout, "page-width")
     page_height = _num(page_layout, "page-height")
     margins = page_layout.find("page-margins")
-    top_margin = _num(margins, "top-margin")
-    bottom_margin = _num(margins, "bottom-margin")
-    if page_height is None or top_margin is None or bottom_margin is None:
-        raise LayoutError("page-layout lacks page-height or margins")
-    sheet_height = page_height - top_margin - bottom_margin
-    if page.sheet_height is not None and abs(page.sheet_height - sheet_height) > 1:
-        raise LayoutError("movements on one page disagree on sheet height")
+    page_left = _num(margins, "left-margin")
+    page_right = _num(margins, "right-margin")
+    page_top = _num(margins, "top-margin")
+    page_bottom = _num(margins, "bottom-margin")
+    if None in (page_width, page_height, page_left, page_right, page_top, page_bottom):
+        raise LayoutError("page-layout lacks page size or margins")
+    # The sheet Audiveris rasterised is the page inside these margins. (A
+    # system's right margin is Audiveris's own estimate and can be several
+    # tenths off, so it does not give the sheet's width.)
+    sheet_width = page_width - page_left - page_right
+    sheet_height = page_height - page_top - page_bottom
+    if page.sheet_height is not None and (
+        abs(page.sheet_height - sheet_height) > 1 or abs(page.sheet_width - sheet_width) > 1
+    ):
+        raise LayoutError("movements on one page disagree on sheet size")
+    page.sheet_width = sheet_width
     page.sheet_height = sheet_height
     default_system = defaults.find("system-layout")
 
@@ -201,10 +212,15 @@ def _parse_score(root: ET.Element, page: _PageState) -> None:
     for i in range(count):
         all_measures = [mp[i] for mp in measures_by_part]
 
-        # Staff counts and line counts must be known before laying out the system.
+        # Staff counts and line counts must be known before laying out the
+        # system. Only attributes ahead of the measure's notes apply yet: a clef
+        # change at the end of a measure must not move the notes before it.
         for m, st in zip(all_measures, states):
-            for attrs in m.findall("attributes"):
-                _apply_attributes(attrs, st)
+            for el in m:
+                if el.tag in ("note", "backup", "forward"):
+                    break
+                if el.tag == "attributes":
+                    _apply_attributes(el, st)
 
         # Only the parts printed in this system take up staves and hold notes.
         printed = [(p_index, m, st) for p_index, (m, st) in enumerate(zip(all_measures, states)) if _is_printed(m)]
@@ -419,7 +435,7 @@ def parse_page(score_paths: list[Path]) -> dict:
     if not page.systems:
         return {"outcome": "no_music"}
 
-    sheet_width = max(s.right + s.right_margin for s in page.systems)
+    sheet_width = page.sheet_width
     sheet_height = page.sheet_height
 
     def fx(v: float) -> float:
